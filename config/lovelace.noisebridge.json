@@ -11,6 +11,10 @@
           "icon": "mdi:led-strip-variant",
           "cards": [
             {
+              "type": "markdown",
+              "content": "⚡ **This controls the physical LED bottle-wall in the space.** Text, images, and animations sent from here show up live on the FlaschenTaschen display — not on this screen."
+            },
+            {
               "type": "vertical-stack",
               "cards": [
                 {
@@ -173,6 +177,10 @@
           "icon": "mdi:radio",
           "cards": [
             {
+              "type": "markdown",
+              "content": "⚡ **This controls KNOB 87.9 FM**, Noisebridge's internet radio station, which plays over the space's PA. A genre override here changes what the AutoDJ picks next — it doesn't affect this screen."
+            },
+            {
               "type": "entities",
               "title": "Now Playing",
               "entities": [
@@ -231,6 +239,10 @@
           "icon": "mdi:television-play",
           "cards": [
             {
+              "type": "markdown",
+              "content": "⚡ **This controls Zikzak**, the space's AV playback box. Pick whether its 3.5mm audio jack plays CH1 or the KNOB stream; the streams card below shows listeners on anything Zikzak is currently serving."
+            },
+            {
               "type": "entities",
               "title": "Audio Output (3.5mm jack)",
               "entities": [
@@ -285,7 +297,7 @@
           "cards": [
             {
               "type": "markdown",
-              "content": "## [donate.noisebridge.net](https://donate.noisebridge.net)\nSend the QR code to the FlaschenTaschen display, or share the link."
+              "content": "⚡ **'Show Donate QR' puts the code on the physical FlaschenTaschen wall — not on this screen.** Look at the LED display in the space to scan it, or just share the link below directly.\n\n## [donate.noisebridge.net](https://donate.noisebridge.net)"
             },
             {
               "type": "markdown",
