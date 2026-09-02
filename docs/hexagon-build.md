@@ -42,7 +42,7 @@ Built 2026-05-17/18 as a one-night project.
 
 | Layer | Component | Repo / Location |
 |------|----------|-----------------|
-| Pico firmware | `sp648e-controller` (MicroPython app) | `~/projects/sp648e-controller/` (local Mac, not yet in git) |
+| Pico firmware | SP648E bridge (MicroPython app) | [nthmost/artificer](https://github.com/nthmost/artificer), under `sp648e/` — local clone at `~/projects/git/artificer/sp648e/` |
 | BanlanX protocol intel | mined from monty68/uniled | `~/projects/git/uniled/custom_components/uniled/lib/ble/banlanx_6xx.py` |
 | MQTT broker | HA's Mosquitto add-on | HA Pi 4 (10.21.0.43:1883), one shared `wiresprite` account for all IoT bridges |
 | HA entity + dashboards | `nb-lights` dashboard | this repo: `dashboards/lights.yaml` |
@@ -80,7 +80,7 @@ The BanlanX SP6xxE family uses a simple 6-byte-header packet format on the `0xff
 [0x53, cmd, 0x00, 0x01, 0x00, len(data), *data]
 ```
 
-Commands we implemented (see `~/projects/sp648e-controller/pico/sp648e.py`):
+Commands we implemented (see `~/projects/git/artificer/sp648e/pico/sp648e.py`):
 
 | Cmd  | Function          | Payload                                  |
 |------|-------------------|------------------------------------------|
@@ -136,10 +136,10 @@ Workflow that survives the USB-CDC pitfalls described below:
 
 ```bash
 # 1. Edit local files
-vim ~/projects/sp648e-controller/pico/sp648e.py
+vim ~/projects/git/artificer/sp648e/pico/sp648e.py
 
 # 2. Stage on zikzak (Linux box with picotool + reliable USB)
-scp ~/projects/sp648e-controller/pico/*.py zikzak:/tmp/sp648e-pico/
+scp ~/projects/git/artificer/sp648e/pico/*.py zikzak:/tmp/sp648e-pico/
 
 # 3. From zikzak, drop the Pico into REPL-only mode for safe pushing
 ssh zikzak '~/.local/bin/mpremote touch :skip-main && \
@@ -189,11 +189,11 @@ If something gets stuck (USB CDC dies, `mpremote` reports `no device found` even
 
 The original `mqtt.py` published `{"state":"OFF"}` to the state topic on every MQTT (re)connect as a "known starting state," but actually flipped HA's view to OFF on every keepalive bounce. Observed firing every 45-90 seconds — matching the 60s default MQTT keepalive interval (the asyncio event loop was being starved past the timeout). 677 firings in ~18 hours during the affected period.
 
-Resolved by three commits in [nthmost/sp648e-controller](https://github.com/nthmost/sp648e-controller):
+Resolved by three commits in the Pico firmware (then in `nthmost/sp648e-controller`, since folded into [nthmost/artificer](https://github.com/nthmost/artificer) under `sp648e/`; the standalone repo and these commit hashes no longer resolve):
 
-- [dd7b7a7](https://github.com/nthmost/sp648e-controller/commit/dd7b7a7) — drop the baseline-OFF publish; if a `last_state` is known, republish that on reconnect, otherwise leave the topic alone (HA shows "unknown" briefly, which is honest)
-- [8c59222](https://github.com/nthmost/sp648e-controller/commit/8c59222) — set `optimistic: True` in the HA discovery payload so HA treats its own commands as the source of truth and only weakly observes state-topic echoes
-- [bfba1ad](https://github.com/nthmost/sp648e-controller/commit/bfba1ad) — bump MQTT keepalive 60s → 300s for margin against event-loop blips
+- `dd7b7a7` — drop the baseline-OFF publish; if a `last_state` is known, republish that on reconnect, otherwise leave the topic alone (HA shows "unknown" briefly, which is honest)
+- `8c59222` — set `optimistic: True` in the HA discovery payload so HA treats its own commands as the source of truth and only weakly observes state-topic echoes
+- `bfba1ad` — bump MQTT keepalive 60s → 300s for margin against event-loop blips
 
 A temporary `hexagon_state_watcher.service` on beyla bridged the gap between bug-discovery and Pico-redeploy by catching each spurious OFF and republishing the correct state directly to the state topic. Removed in [94debc6](https://github.com/nthmost/noisebridge-ha/commit/94debc6) once the Pico redeploy was validated.
 
