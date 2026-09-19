@@ -7,7 +7,7 @@ import urllib.error
 
 BASE = "http://localhost:8888"
 PANEL = "http://localhost:8082"
-NBLIGHTS = "http://localhost:8098"
+NBLIGHTS = "http://localhost:8099"
 
 
 def api(method, path, body=None):
