@@ -34,7 +34,7 @@ ENTITY_ID = "sensor.noisebridge_open_status"
 
 # Fetch Noisebridge status
 try:
-    req = urllib.request.Request(NB_API)
+    req = urllib.request.Request(NB_API, headers={"User-Agent": "noisebridge-status-updater/1.0 (+beyla)"})
     with urllib.request.urlopen(req, timeout=10) as resp:
         nb_data = json.loads(resp.read())
 except Exception as e:
