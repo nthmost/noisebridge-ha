@@ -15,7 +15,7 @@ beyla is rebuilt or moved.
 | [ft-bridge/](ft-bridge/) | HTTP API for the FlaschenTaschen LED wall (text, images, animations, donation scrolls) | FT (`ft.noise`), HA |
 | [ft-nowplaying/](ft-nowplaying/) | Renders KNOB now-playing info onto the FT wall | KNOB radio API, FT |
 | [donation-alerts/](donation-alerts/) | Polls the donations source and triggers an FT scroll when one lands | ft-bridge HTTP, requires `DONATE_ALERTS_*` env |
-| [keypad-daemon/](keypad-daemon/) | Reads a USB HID keypad and fires HA webhooks per key | HA, /dev/input — needs root |
+| ~~keypad-daemon~~ | **Moved to [nthmost/artificer](https://github.com/nthmost/artificer) `keypad-daemon/`** (2026-12-12) | — |
 | [nbha-proxy/](nbha-proxy/) | One-liner `socat` TCP forwarder bridging local 8124 → HA on the Pi (10.21.0.43:8123) | HA |
 
 ## Deployment expectations

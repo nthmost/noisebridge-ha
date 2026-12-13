@@ -84,7 +84,7 @@ HTTP server (port 8099) exposing Noisebridge open/closed status from HA. No auth
 
 ## services/ subtree
 
-Additional long-running services (FlaschenTaschen stack, keypad daemon, HA TCP proxy) live under [`services/`](services/) — one subdir per service, each holding the script + systemd unit + companion config. These are deployed on beyla today but aren't beyla-specific. See [services/README.md](services/README.md) for the inventory.
+Additional long-running services (FlaschenTaschen stack, HA TCP proxy) live under [`services/`](services/) — one subdir per service, each holding the script + systemd unit + companion config. These are deployed on beyla today but aren't beyla-specific. See [services/README.md](services/README.md) for the inventory.
 
 ## HA Automations
 
