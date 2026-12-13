@@ -40,6 +40,15 @@
                     "action": "navigate",
                     "navigation_path": "/rooms/electronics-lab"
                   }
+                },
+                {
+                  "type": "button",
+                  "name": "Front Entrance",
+                  "icon": "mdi:door",
+                  "tap_action": {
+                    "action": "navigate",
+                    "navigation_path": "/rooms/front-entrance"
+                  }
                 }
               ]
             }
@@ -255,7 +264,7 @@
                 {
                   "type": "markdown",
                   "title": "Zikzak Streams",
-                  "content": "{% set src = state_attr('sensor.zikzak_icecast', 'source') %}\n{% if src %}\n{% for s in src %}\n**{{ s.listenurl.split('/')[-1] }}** — {{ s.listeners }} listeners  \n{{ s.title }}  \n\n{% endfor %}\n{% else %}*No streams*{% endif %}"
+                  "content": "{% set src = state_attr('sensor.zikzak_icecast', 'source') %}\n{% if src %}\n{% for s in src %}\n**{{ s.listenurl.split('/')[-1] }}** \u2014 {{ s.listeners }} listeners  \n{{ s.title }}  \n\n{% endfor %}\n{% else %}*No streams*{% endif %}"
                 }
               ]
             }
@@ -281,6 +290,41 @@
                 {
                   "entity": "sensor.beyla_temp_humidity_sensor_sonoff_zigbee_battery",
                   "name": "Battery"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Front Entrance",
+          "path": "front-entrance",
+          "icon": "mdi:door",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Noisebell",
+              "entities": [
+                {
+                  "entity": "input_select.noisebridge_status",
+                  "name": "Status"
+                },
+                {
+                  "entity": "input_boolean.noisebell_manual_override",
+                  "name": "Manual Override (on=open, off=closed)"
+                },
+                {
+                  "entity": "automation.noisebell",
+                  "name": "Automation"
+                }
+              ]
+            },
+            {
+              "type": "entities",
+              "title": "Hexagon",
+              "entities": [
+                {
+                  "entity": "light.hexagon",
+                  "name": "Hexagon"
                 }
               ]
             }

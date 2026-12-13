@@ -22,10 +22,25 @@ Entities that respond to Noisebridge open/closed status (via Noisebell). All ass
 
 #### Data Flow
 
-1. **Upstream API:** `https://noisebell.extremist.software/status` — returns `open`/`closed` status
-2. **Poller:** `noisebridge_status_updater.py` polls the upstream API and updates HA entity `sensor.noisebridge_open_status`
-3. **Automation:** Triggered by **state changes** on `sensor.noisebridge_open_status` (trigger IDs `opened` / `closed`). Mode `restart`. Wrapped in a repeat-while loop that retries up to 5 times with 2-minute delays until the switches reflect the target state — handles flaky Tuya/Zigbee delivery.
-4. **Status server:** `noisebridge_status_server.py` runs on port 8099, exposing the HA sensor state over HTTP (no auth required)
+**As of 2026-07-24:** `automation.noisebell` is triggered directly by a webhook POST from noisebell — `http://10.21.0.43:8123/api/webhook/-roWWM0JVCWSispwyHXlcKtjI`, body `{"status": "open"|"closed"}` — instead of the polling/state-trigger chain. The polling chain (steps 1-2 below) still runs, but now only feeds the status server (step 4); it no longer drives the automation.
+
+**As of 2026-07-25:** the automation also has a manual trigger path (see [Front Entrance area](#front-entrance-area) below) and writes `input_select.noisebridge_status` every time it fires, regardless of trigger source.
+
+1. **Upstream API:** `https://noisebell.extremist.software/status` — returns `open`/`closed` status. Noisebell also POSTs to the HA webhook above on each open/close transition.
+2. **Poller:** `noisebridge_status_updater.py` polls the upstream API and updates HA entity `sensor.noisebridge_open_status` (still running, but now only feeds the status server below — not the automation). Note: this is a *different* entity from `input_select.noisebridge_status` (see below), which the automation itself maintains.
+3. **Automation:** Triggered by either a **webhook** (`webhook_id: -roWWM0JVCWSispwyHXlcKtjI`, POST only, `local_only: false`, trigger id `webhook`) or a **state change** on `input_boolean.noisebell_manual_override` (`to: "on"` → id `manual_open`, `to: "off"` → id `manual_closed`). A `variables` action computes `nb_status` (`"open"`/`"closed"`) from whichever trigger fired — `trigger.json.status` for the webhook, otherwise mapped from the trigger id — then writes it to `input_select.noisebridge_status` before the retry loop runs. Mode `restart`. Wrapped in a repeat-while loop that retries up to 5 times with 2-minute delays until the switches reflect the target state — handles flaky Tuya/Zigbee delivery.
+4. **Status server:** `noisebridge_status_server.py` runs on port 8099, exposing the HA sensor state over HTTP (no auth required) — driven by the poller in step 2, independent of the automation now
+
+#### Front Entrance area
+
+`automation.noisebell`'s status and manual control live in the existing **Front Entrance** area (`front_entrance`, also home to the `light.hexagon` device), and are surfaced on the Rooms dashboard's new "Front Entrance" view (`/rooms/front-entrance`):
+
+| Entity | Purpose |
+|--------|---------|
+| `input_select.noisebridge_status` | Read-only status indicator (`open`/`closed`), written by `automation.noisebell` on every trigger — real-time, independent of the polling chain above |
+| `input_boolean.noisebell_manual_override` | Virtual switch to manually fire the automation: turning it **on** replays the "open" branch, turning it **off** replays the "closed" branch (same retry loop, same hexagon effects) |
+
+The switch's own on/off position is a manual command, not a live status readout — it isn't synced back when the real webhook fires, so it can drift from reality between manual uses. `input_select.noisebridge_status` is the authoritative live indicator.
 
 ### Hallway Deco Lights Schedule (`automation.hallway_deco_lights_schedule`)
 

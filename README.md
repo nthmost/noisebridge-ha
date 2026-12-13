@@ -5,20 +5,23 @@ Home Assistant configuration and scripts for Noisebridge hackerspace automation.
 ## How It Works
 
 ```
-noisebell.extremist.software    (upstream open/closed API)
+noisebell.extremist.software    (upstream open/closed service)
         |
-        v  (polled every 5 min by cron)
-noisebridge_status_updater.py   (updates HA sensor)
+        |-- webhook POST {"status": "open"|"closed"} --> HA webhook trigger
+        |                                                       |
+        |                                                       v
+        |                                              noisebell automation  (HA automation with retry loop)
+        |                                                       |
+        |                                                       v
+        |                                              Smart switches  (Flaschentaschen, RNA SW1, RNA SW2)
         |
-        v
-sensor.noisebridge_open_status  (HA entity)
-        |
-        v  (state-change trigger)
-noisebell automation            (HA automation with retry loop)
-        |
-        v
-Smart switches                  (Flaschentaschen, RNA SW1, RNA SW2)
+        `-- polled every 5 min by cron --> noisebridge_status_updater.py --> sensor.noisebridge_open_status
+                                                                                       |
+                                                                                       v
+                                                                          noisebridge_status_server.py (port 8099)
 ```
+
+As of 2026-07-24, `automation.noisebell` is triggered directly by a webhook (`/api/webhook/-roWWM0JVCWSispwyHXlcKtjI`) that noisebell POSTs to on open/close — real-time instead of waiting for the next poll. The cron poller and `sensor.noisebridge_open_status` still run, but only to feed `noisebridge_status_server.py` (port 8099); they no longer drive the lights.
 
 When Noisebridge opens or closes, the automation turns the Open/Close lights on or off (including the **Hexagon** at the front entrance, which plays `Rainbow Meteor` when open and switches to `Comet Red` when closed). It retries up to 5 times over ~10 minutes to handle Tuya cloud drops and WiFi flakiness. Manual overrides are respected — retries only happen during the post-transition window.
 
@@ -40,11 +43,9 @@ A separate automation controls the **Hallway Deco Lights** on a sunset/sunrise s
 
 ### ha_configure.py
 
-Pushes automation and switch group configs to HA via the REST API. Run this to set up or reset the HA automations:
+Pushes automation and switch group configs to HA via the REST API.
 
-- **Open/Close switch group** — Flaschentaschen, RNA SW1, RNA SW2
-- **Noisebell automation** — state-triggered with retry loop (up to 5x, 2 min apart)
-- **Hallway Deco Lights Schedule** — sunset on / sunrise off
+**Stale as of 2026-07-24 — do not re-run against the live noisebell automation.** Its `updated_config` targets an old device set (Flaschentaschen/salt lamp era, no Hexagon, no retry loop, `mode: single`) and predates the current webhook trigger + repeat/retry design in `config/automations.yaml`. Re-running it would revert `automation.noisebell` to a broken, outdated config. Use it only as a reference for the REST API call pattern, or update it to match `config/automations.yaml` before running.
 
 ### ha-bt-scan.py
 
@@ -56,7 +57,7 @@ Guided IR-code learner for the Broadlink RM4 mini (`remote.ir_blaster_1` in HA).
 
 ### noisebridge_status_updater.py
 
-Polls the Noisebridge status API and updates `sensor.noisebridge_open_status` in HA. Run via cron:
+Polls the Noisebridge status API and updates `sensor.noisebridge_open_status` in HA. As of 2026-07-24 this no longer drives `automation.noisebell` (that's now webhook-triggered) — it exists solely to keep `sensor.noisebridge_open_status` / `noisebridge_status_server.py` (port 8099) fresh. Run via cron:
 
 ```
 */5 * * * * /usr/bin/python3 /home/nthmost/projects/noisebridge-ha/noisebridge_status_updater.py >> /var/log/noisebridge_updater.log 2>&1
@@ -91,10 +92,19 @@ Additional long-running services (FlaschenTaschen stack, keypad daemon, HA TCP p
 
 Syncs Open/Close lights with Noisebridge status.
 
-- **Trigger:** `sensor.noisebridge_open_status` state change to `open` or `closed`
-- **Action:** Turn on/off all Open/Close switches
+- **Trigger:** webhook POST to `/api/webhook/-roWWM0JVCWSispwyHXlcKtjI` with JSON body `{"status": "open"|"closed"}` — sent directly by noisebell on open/close (as of 2026-07-24) — **or** a state change on `input_boolean.noisebell_manual_override` (as of 2026-07-25, see [Front Entrance area](#front-entrance-area))
+- **Action:** Writes `input_select.noisebridge_status`, then turns on/off all Open/Close switches
 - **Retry:** Up to 5 attempts, 2 min apart, until all switches match target state
 - **Mode:** `restart` — new status change cancels pending retries
+
+### Front Entrance area
+
+The existing **Front Entrance** HA area (`front_entrance`, also home to `light.hexagon`) now also holds:
+
+- `input_select.noisebridge_status` — live open/closed status, written by `automation.noisebell` on every trigger
+- `input_boolean.noisebell_manual_override` — virtual switch; toggling it fires `automation.noisebell` manually (on = open, off = closed)
+
+Both are surfaced on the Rooms dashboard's new **Front Entrance** view (`/rooms/front-entrance`), added 2026-07-25.
 
 ### Hallway Deco Lights Schedule (`automation.hallway_deco_lights_schedule`)
 
