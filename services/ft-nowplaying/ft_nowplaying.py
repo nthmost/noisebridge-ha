@@ -24,6 +24,7 @@ import urllib.request
 import urllib.parse
 import urllib.error
 
+import mutagen
 import mutagen.mp3
 import mutagen.flac
 import mutagen.ogg
@@ -34,8 +35,8 @@ FT_PORT  = 1337
 FT_W     = 45
 FT_H     = 35
 
-LS_HOST  = 'localhost'
-LS_PORT  = 1234
+# KNOB's radio-api owns liquidsoap state (pushed by radio.liq); never poll telnet.
+RADIO_API_NOW_PLAYING = 'http://localhost:8081/api/now-playing'
 
 FONT_PATH = '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
 FONT_SIZE = 8
@@ -56,54 +57,41 @@ POLL_INTERVAL = 5
 USER_AGENT = 'KNOB-FT/1.0 (noisebridge.net radio display)'
 
 
-# ── Liquidsoap ────────────────────────────────────────────────────────────────
+# ── Now playing (radio-api) ───────────────────────────────────────────────────
 
-def ls_query(cmd):
+def file_tags(path):
+    """album/genre from the file's own tags (radio-api carries artist/title only)."""
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(3)
-        s.connect((LS_HOST, LS_PORT))
-        s.sendall((cmd + '\n').encode())
-        resp = b''
-        while True:
-            chunk = s.recv(4096)
-            if not chunk:
-                break
-            resp += chunk
-            if b'END\r\n' in resp or b'END\n' in resp:
-                break
-        s.close()
-        lines = resp.decode('utf-8', errors='replace').strip().splitlines()
-        return [l for l in lines if l.strip() and l.strip() != 'END']
+        f = mutagen.File(path, easy=True)
+        if f and f.tags:
+            return {k: (f.tags.get(k) or [''])[0] for k in ('album', 'genre')}
     except Exception as e:
-        print(f'[ls] {e}', file=sys.stderr)
-        return []
+        print(f'[tags] {e}', file=sys.stderr)
+    return {'album': '', 'genre': ''}
 
 
 def get_now_playing():
-    rid_lines = ls_query('request.on_air')
-    if not rid_lines:
+    try:
+        req = urllib.request.Request(RADIO_API_NOW_PLAYING, headers={'User-Agent': USER_AGENT})
+        with urllib.request.urlopen(req, timeout=3) as r:
+            np = json.loads(r.read())
+    except Exception as e:
+        print(f'[radio-api] {e}', file=sys.stderr)
         return None
-    rid = rid_lines[0].strip()
-    if not rid:
-        return None
-    meta_lines = ls_query(f'request.metadata {rid}')
-    meta = {}
-    for line in meta_lines:
-        if '=' in line:
-            k, _, v = line.partition('=')
-            meta[k.strip()] = v.strip().strip('"')
-    artist = meta.get('artist', '').strip()
-    title  = meta.get('title', '').strip()
+    artist = (np.get('artist') or '').strip()
+    title  = (np.get('title') or '').strip()
     if not artist and not title:
         return None
+    path = np.get('filepath') or ''
+    tags = file_tags(path) if path else {'album': '', 'genre': ''}
     return {
         'artist':   artist,
         'title':    title,
-        'album':    meta.get('album', '').strip(),
-        'genre':    meta.get('genre', '').strip(),
-        'filename': meta.get('filename', '').strip(),
-        'rid':      rid,
+        'album':    tags['album'].strip(),
+        'genre':    tags['genre'].strip(),
+        'filename': path,
+        # per-track key: radio-api's track_started (push mode), else the track itself
+        'key':      np.get('track_started') or f'{artist}|{title}|{path}',
     }
 
 
@@ -266,7 +254,7 @@ def render_text_overlay(artist, title, show, scroll_x):
 
 
 def main():
-    print(f'ft_nowplaying: FT={FT_HOST}:{FT_PORT}  LS={LS_HOST}:{LS_PORT}')
+    print(f'ft_nowplaying: FT={FT_HOST}:{FT_PORT}  radio-api={RADIO_API_NOW_PLAYING}')
 
     current_info = None
     scroll_x     = 0
@@ -279,7 +267,7 @@ def main():
         if now - last_poll >= POLL_INTERVAL:
             info      = get_now_playing()
             last_poll = now
-            if info and info['rid'] != (current_info or {}).get('rid'):
+            if info and info['key'] != (current_info or {}).get('key'):
                 current_info = info
                 print(f"Now playing: {info['artist']} — {info['title']} [{info['genre']}]")
                 art = get_album_art(info)

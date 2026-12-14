@@ -1,7 +1,7 @@
 [Unit]
 Description=KNOB now-playing display on FlaschenTaschen
-After=network.target liquidsoap.service
-Wants=liquidsoap.service
+After=network.target radio-api.service
+Wants=radio-api.service
 
 [Service]
 Type=simple
