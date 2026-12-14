@@ -54,6 +54,20 @@ class StatusHandler(BaseHTTPRequestHandler):
                 self._respond(200, {"status": "ok"})
                 return
 
+            if self.path == "/health/ha":
+                # Liveness of the HA box (no auth, no entity dependency) — "is HA up?"
+                try:
+                    with urllib.request.urlopen(f"{HA_URL}/manifest.json", timeout=5) as resp:
+                        up = resp.status == 200
+                except Exception:
+                    up = False
+                self._respond(200, {
+                    "ha": "up" if up else "down",
+                    "color": "green" if up else "red",
+                    "message": "Home Assistant up" if up else "Home Assistant DOWN",
+                })
+                return
+
             data = get_ha_state()
             attrs = data.get("attributes", {})
 

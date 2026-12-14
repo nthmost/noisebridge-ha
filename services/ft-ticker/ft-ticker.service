@@ -1,0 +1,17 @@
+[Unit]
+Description=FlaschenTaschen top-band message/hearts ticker (public API)
+After=network.target
+
+[Service]
+Type=simple
+User=nthmost
+WorkingDirectory=/home/nthmost
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /home/nthmost/ft_ticker.py --port 8899
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

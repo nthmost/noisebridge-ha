@@ -25,38 +25,51 @@
     target:
       entity_id: input_select.knob_genre
     data:
-      option: "{% if states('sensor.knob_genre_override') == 'None' %}\n  Off\n{%
-        elif '/' in states('sensor.knob_genre_override') %}\n  {{ states('sensor.knob_genre_override').split('
-        / ')[0] }}\n{% else %}\n  {{ states('sensor.knob_genre_override') }}\n{% endif
-        %}"
+      option: "{% if states('sensor.knob_genre_override') == 'None' %}\n  Off\n{% elif '/' in states('sensor.knob_genre_override')\
+        \ %}\n  {{ states('sensor.knob_genre_override').split(' / ')[0] }}\n{% else %}\n  {{ states('sensor.knob_genre_override')\
+        \ }}\n{% endif %}"
 - id: '1774327685706'
   alias: noisebell
-  description: Sync Open/Close lights with Noisebridge open/closed status. Retries
-    up to 5 times over ~10 min to handle flakiness.
+  description: Sync Open/Close lights with Noisebridge open/closed status. Fires on the real noisebell
+    webhook push or the manual override switch (input_boolean.noisebell_manual_override) in the Front
+    Entrance area. Retries up to 5 times over ~10 min to handle flakiness.
   triggers:
+  - trigger: webhook
+    webhook_id: <noisebell-webhook-id>
+    allowed_methods:
+    - POST
+    local_only: false
+    id: webhook
   - trigger: state
-    entity_id: sensor.noisebridge_open_status
-    to: open
-    id: opened
+    entity_id: input_boolean.noisebell_manual_override
+    to: 'on'
+    id: manual_open
   - trigger: state
-    entity_id: sensor.noisebridge_open_status
-    to: closed
-    id: closed
+    entity_id: input_boolean.noisebell_manual_override
+    to: 'off'
+    id: manual_closed
   conditions: []
   actions:
+  - variables:
+      nb_status: '{% if trigger.id == ''webhook'' %}{{ trigger.json.status }}{% elif trigger.id == ''manual_open''
+        %}open{% else %}closed{% endif %}'
+  - action: input_select.select_option
+    target:
+      entity_id: input_select.noisebridge_status
+    data:
+      option: '{{ nb_status }}'
   - repeat:
       while:
       - condition: template
         value_template: '{{ repeat.index <= 5 }}'
       - condition: template
-        value_template: '{% set target = ''on'' if trigger.id == ''opened'' else ''off''
-          %}{{ not (states(''switch.rna_sw1_3rd_reality_zigbee'') == target and states(''switch.rna_sw2_3rd_reality_zigbee'')
-          == target) }}'
+        value_template: '{% set target = ''on'' if nb_status == ''open'' else ''off'' %}{{ not (states(''switch.rna_sw1_3rd_reality_zigbee'')
+          == target and states(''switch.rna_sw2_3rd_reality_zigbee'') == target) }}'
       sequence:
       - choose:
         - conditions:
-          - condition: trigger
-            id: opened
+          - condition: template
+            value_template: '{{ nb_status == ''open'' }}'
           sequence:
           - action: switch.turn_on
             target:
@@ -75,8 +88,8 @@
               effect: Rainbow Meteor
               brightness: 255
         - conditions:
-          - condition: trigger
-            id: closed
+          - condition: template
+            value_template: '{{ nb_status == ''closed'' }}'
           sequence:
           - action: switch.turn_off
             target:

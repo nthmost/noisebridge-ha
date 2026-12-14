@@ -20,6 +20,10 @@ Endpoints:
   POST /animation        Run a named animation on ft.noise
   POST /clear            Clear a layer
   POST /ft/qr            Generate QR code and send to FT
+  POST /ft/test_square   Fill display with solid color (for dead-pixel diagnosis)
+
+POST /ft/test_square body:
+  {"r": 255, "g": 0, "b": 0, "layer": 5, "duration": 60}
 
 POST /display body:
   {"text": "Hello!", "layer": 5, "r": 255, "g": 128, "b": 0, "duration": 30}
@@ -203,6 +207,21 @@ def render_text_frame(text, color=(255, 255, 255)):
 def clear_layer(layer):
     img = Image.new('RGB', (FT_W, FT_H), (0, 0, 0))
     send_ppm_frame(img, layer)
+
+
+def display_solid(r, g, b, layer=DEFAULT_LAYER, duration=60):
+    """Fill the entire display with a solid color (used for dead-pixel diagnosis)."""
+    img = Image.new('RGB', (FT_W, FT_H), (r, g, b))
+    send_ppm_frame(img, layer)
+    label = f'solid #{r:02x}{g:02x}{b:02x}'
+    expires = time.time() + duration if duration > 0 else 0
+    _set_layer(layer, {
+        'type': 'solid', 'label': label, 'color': [r, g, b],
+        'expires': expires, 'active': True,
+    })
+    if duration > 0:
+        _schedule_clear(layer, label, duration)
+    print(f'[ft_bridge] solid rgb=({r},{g},{b}) layer={layer} dur={duration}s')
 
 
 def display_text(text, layer=DEFAULT_LAYER, color=(255, 255, 255), duration=DEFAULT_DURATION):
@@ -466,6 +485,29 @@ label {{ font-size: 0.8em; color: #888; }}
   <div class="msg" id="qrMsg"></div>
 </div>
 
+<!-- Test Squares -->
+<div class="card">
+  <h2>Test Squares</h2>
+  <div class="row">
+    <label>Duration</label>
+    <select id="testDur">
+      <option value="30">30s</option>
+      <option value="60" selected>1 min</option>
+      <option value="120">2 min</option>
+      <option value="300">5 min</option>
+      <option value="0">Permanent</option>
+    </select>
+    <label>Layer</label>
+    <input type="number" id="testLayer" value="5" min="0" max="15" style="width:55px">
+  </div>
+  <div class="btns">
+    <button style="background:#cc0000;color:#fff;min-width:80px" onclick="sendTestSquare(255,0,0)">Red</button>
+    <button style="background:#006600;color:#fff;min-width:80px" onclick="sendTestSquare(0,255,0)">Green</button>
+    <button style="background:#0000cc;color:#fff;min-width:80px" onclick="sendTestSquare(0,0,255)">Blue</button>
+  </div>
+  <div class="msg" id="testMsg"></div>
+</div>
+
 <!-- Layer status -->
 <div class="card">
   <h2>Layer Status <button class="clear-btn" style="font-size:0.75em;padding:3px 8px" onclick="refreshLayers()">Refresh</button></h2>
@@ -668,6 +710,23 @@ async function refreshLayers() {{
       grid.appendChild(cell);
     }}
   }} catch(e) {{}}
+}}
+
+async function sendTestSquare(r, g, b) {{
+  const msg=document.getElementById('testMsg');
+  msg.className='msg'; msg.textContent='Sending…';
+  const layer=+document.getElementById('testLayer').value;
+  const duration=+document.getElementById('testDur').value;
+  const names={{[255*65536]:'Red',[255*256]:'Green',[255]:'Blue'}};
+  const label=names[r*65536+g*256+b]||`rgb(${{r}},${{g}},${{b}})`;
+  try {{
+    const resp=await fetch('/ft/test_square',{{method:'POST',headers:{{'Content-Type':'application/json'}},
+      body:JSON.stringify({{r,g,b,layer,duration}})}});
+    const j=await resp.json();
+    msg.className=j.ok?'msg ok':'msg err';
+    msg.textContent=j.ok?`${{label}} on layer ${{layer}} for ${{duration||'∞'}}s`:j.error||'Failed';
+    if(j.ok) refreshLayers();
+  }} catch(e) {{ msg.className='msg err'; msg.textContent=e.message; }}
 }}
 
 ftCtx.fillStyle='#000'; ftCtx.fillRect(0,0,W,H); redraw();
@@ -919,6 +978,15 @@ class FTBridgeHandler(BaseHTTPRequestHandler):
             record_donation(text, color)
             scroll_text(text, layer=layer, color=color, duration=duration)
             self.send_json(200, {'ok': True, 'text': text})
+
+        elif path in ('/ft/test_square', '/test_square'):
+            r        = max(0, min(255, int(body.get('r', 255))))
+            g        = max(0, min(255, int(body.get('g', 255))))
+            b        = max(0, min(255, int(body.get('b', 255))))
+            layer    = int(body.get('layer', DEFAULT_LAYER))
+            duration = int(body.get('duration', 60))
+            display_solid(r, g, b, layer=layer, duration=duration)
+            self.send_json(200, {'ok': True, 'r': r, 'g': g, 'b': b, 'layer': layer, 'duration': duration})
 
         elif path in ('/ft/qr', '/qr'):
             url      = body.get('url', 'https://donate.noisebridge.net')
