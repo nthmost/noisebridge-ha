@@ -16,6 +16,7 @@ beyla is rebuilt or moved.
 | [ft-nowplaying/](ft-nowplaying/) | Renders KNOB now-playing info onto the FT wall | KNOB radio API, FT |
 | [donation-alerts/](donation-alerts/) | Polls the donations source and triggers an FT scroll when one lands | ft-bridge HTTP, requires `DONATE_ALERTS_*` env |
 | ~~keypad-daemon~~ | **Moved to [nthmost/artificer](https://github.com/nthmost/artificer) `keypad-daemon/`** (2026-12-12) | — |
+| [bambu-ip-watch/](bambu-ip-watch/) | Listens for Bambu printers' LAN announcements and updates the ha-bambulab config entry when DHCP moves a printer | HA, printers (UDP 2021/1990) |
 | [nbha-proxy/](nbha-proxy/) | One-liner `socat` TCP forwarder bridging local 8124 → HA on the Pi (10.21.0.43:8123) | HA |
 
 ## Deployment expectations

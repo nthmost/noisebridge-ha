@@ -1,0 +1,15 @@
+[Unit]
+Description=Keep HA's Bambu Lab printers pointed at their current DHCP IPs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nthmost
+EnvironmentFile=/home/nthmost/.secrets/bambu-ip-watch.env
+ExecStart=/usr/bin/python3 -u /home/nthmost/projects/git/noisebridge-ha/services/bambu-ip-watch/bambu_ip_watch.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
